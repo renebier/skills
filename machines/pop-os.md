@@ -9,3 +9,6 @@ The desktop PC. Pop!_OS 24.04 with COSMIC on Wayland and an RTX 4070. It is ofte
 - Other sessions may run Unity tests in worktrees. Check `pgrep -af Editor/Unity` before heavy jobs or a shutdown.
 - Secure Boot uses its own MOK key. Do not touch it, rEFInd or the boot order.
 - Its Tailscale name is `pop`.
+- Agents on claudebox may send tickets here. Never start agents on claudebox from here.
+- For a ticket in a worktree, open that worktree with `app-start unity <worktree>/unity`. First check that no other editor is open, because `app-start` does not switch projects. If the user's editor is open, ask.
+- Push the finished branch to GitHub, because the agent on claudebox reviews it from there.
