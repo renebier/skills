@@ -59,6 +59,8 @@ Then:
 
 The script skips a skill that already exists. Use `--force` to replace it, `--dry-run` to see what it would do, and `--uninstall` to remove the suite. If you installed Matt Pocock's skills or pstack before, remove skills with the same names first, or use `--force`.
 
+On a machine with a file in `machines/<hostname>.md`, the script also installs `global/CLAUDE.md` and that file into `~/.claude`. On any other machine it skips both.
+
 ## Update
 
 - Installed with `--link`: run `git pull` in the repo, then restart Claude Code.
@@ -95,6 +97,8 @@ This is `guided-build`. For a feature too big for one session, use `to-spec`, `t
 skills/<name>/SKILL.md        one folder per skill, plus its reference files
 output-styles/                the explain-and-ask output style
 docs/                         workflow, skill reference, how to change skills
+global/CLAUDE.md              personal rules for every project
+machines/<hostname>.md        facts about one machine, installed only there
 install.sh                    install, update and uninstall
 scripts/check.py              checks frontmatter, links and prose rules
 THIRD_PARTY_NOTICES.md        credits and licenses of the adapted skills

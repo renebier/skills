@@ -7,6 +7,9 @@
 #   ./install.sh --force          replace skills that already exist
 #   ./install.sh --dry-run        print what would happen
 #   ./install.sh --uninstall      remove what this suite installed
+#
+# If machines/<hostname>.md exists, it also installs global/CLAUDE.md as
+# ~/.claude/CLAUDE.md and that file as ~/.claude/machine.md.
 set -euo pipefail
 
 src="$(cd "$(dirname "$0")" && pwd)"
@@ -15,15 +18,16 @@ mode=copy
 force=0
 dry=0
 uninstall=0
+project=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --link) mode=link ;;
-    --project) shift; target="$(cd "${1:?--project needs a directory}" && pwd)/.claude" ;;
+    --project) shift; project=1; target="$(cd "${1:?--project needs a directory}" && pwd)/.claude" ;;
     --force) force=1 ;;
     --dry-run) dry=1 ;;
     --uninstall) uninstall=1 ;;
-    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
   shift
@@ -57,6 +61,23 @@ for file in "$src"/output-styles/*.md; do
   if [ "$uninstall" = 1 ]; then run rm -f "$target/output-styles/$name"; echo "removed $target/output-styles/$name"
   else place "$file" "$target/output-styles/$name"; fi
 done
+
+# Personal files. Only on a machine this repo knows, never in a project.
+machine="$src/machines/$(hostname).md"
+if [ "$project" = 0 ] && [ -f "$machine" ]; then
+  for pair in "$src/global/CLAUDE.md:$target/CLAUDE.md" "$machine:$target/machine.md"; do
+    from="${pair%%:*}" to="${pair#*:}"
+    if [ "$uninstall" = 1 ]; then
+      # Keep a file the user wrote or changed.
+      if cmp -s "$from" "$to"; then run rm -f "$to"; echo "removed $to"; fi
+    else
+      if [ "$force" = 1 ] && [ -f "$to" ] && ! cmp -s "$from" "$to"; then
+        run cp -L "$to" "$to.bak"
+      fi
+      place "$from" "$to"
+    fi
+  done
+fi
 
 [ "$uninstall" = 1 ] && exit 0
 
