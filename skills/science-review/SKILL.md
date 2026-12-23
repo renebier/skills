@@ -64,3 +64,7 @@ For thesis or report text, suggest an honest wording of each claim. Write it thr
 Explain the concept behind the worst finding with a tiny example. Ask one check question, then confirm or correct the answer.
 
 Ask which fixes to make. After each fix, rerun the evaluation and show the new number next to the old one.
+
+## Long reviews
+
+When the context fills up before the fixes are done, run the handoff skill (`../handoff/SKILL.md`). The note lists each claim with its verdict, the fixes the user picked, and the old and new numbers so far.

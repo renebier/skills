@@ -44,3 +44,7 @@ For worktrees, review each diff yourself before you merge it into the working br
 Write one report in the chat. Give a table with one row per worker: slice, result, evidence. Then list the issues in one line each, and the gaps. Never paste raw worker output.
 
 Hand the report to the ketchup skill (`../ketchup/SKILL.md`) when the user needs a plain summary.
+
+## Long runs
+
+When the context fills up, run the handoff skill (`../handoff/SKILL.md`). The note names each worker, its branch or worktree, and its last result.

@@ -1,6 +1,6 @@
 # skill-suite
 
-Claude Code skills for working with agents that explain, ask before they decide, and write plainly. The suite has 15 skills and one output style. Most skills are adapted from Matt Pocock's skills and poteto's pstack. Three are new.
+Claude Code skills for working with agents that explain, ask before they decide, and write plainly. The suite has 18 skills and one output style. Most skills are adapted from Matt Pocock's skills and poteto's pstack. Three are new.
 
 ## How it works
 
@@ -23,6 +23,9 @@ Claude Code skills for working with agents that explain, ask before they decide,
 | **Build** | | |
 | `guided-build` | `/guided-build` | Builds a change with you: grill, explain, parallel workers, verify, summary, check question. |
 | `swarm` | `/swarm` | Runs several subagents in parallel and returns one report. |
+| `to-spec` | `/to-spec` | Turns the conversation into a spec, as a GitHub issue or a local file. |
+| `to-tickets` | `/to-tickets` | Breaks a spec into thin end-to-end tickets with their blockers. |
+| `implement` | `/implement` | Builds one ticket or a whole spec, test first. Ready tickets run in parallel. |
 | **Understand and learn** | | |
 | `explain` | auto or `/explain` | Explains how code works, what a change does, or why it was built this way. |
 | `wait-what` | `/wait-what` | Says the last message again, simpler and shorter. |
@@ -84,7 +87,7 @@ flowchart LR
   F -->|next step| B
 ```
 
-This is `guided-build`. See [docs/workflow.md](docs/workflow.md) for writing, reviewing, studying and long sessions.
+This is `guided-build`. For a feature too big for one session, use `to-spec`, `to-tickets` and `implement`. See [docs/workflow.md](docs/workflow.md) for that path, writing, reviewing, studying and long sessions.
 
 ## Repository layout
 

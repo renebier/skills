@@ -72,3 +72,7 @@ Each line names the smell, then the usual fix.
 - Abstractions or options for needs nobody has. Delete them.
 - Long call chains the caller should not know about. Hide them behind one method.
 - A layer that only passes calls on. Remove it.
+
+## Long reviews
+
+When the context fills up before the fixes are done, run the handoff skill (`../handoff/SKILL.md`). The note lists the findings the user picked and which of them are fixed.

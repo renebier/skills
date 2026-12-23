@@ -70,6 +70,30 @@ Builds a change together with you. It runs grilling, explains the plan, sends in
 
 Starts several subagents in parallel. Each gets a standalone brief and reports PASS, ISSUES or BLOCKED with evidence. Results without evidence get one retry. You get one table, never raw output. Workers that edit files run in separate git worktrees.
 
+### to-spec
+
+- Starts: `/to-spec`
+- Writes: A GitHub issue with the label `spec` after your approval, or `.scratch/<feature>/spec.md`.
+- Source: Matt Pocock, `to-spec`
+
+Writes down what the conversation settled as a spec: problem, solution, user stories, implementation and testing decisions, and what is out of scope. It does not interview you again. It runs grilling only on decisions that are still open, and it asks you to confirm the test seams.
+
+### to-tickets
+
+- Starts: `/to-tickets`
+- Writes: GitHub issues with the label `ready-for-agent` after your approval, or one file per ticket in `.scratch/<feature>/tickets/`.
+- Source: Matt Pocock, `to-tickets`
+
+Breaks a spec or plan into tracer-bullet tickets. Each ticket is a thin slice through every layer that can be verified on its own, and each names the tickets that block it. Wide refactors get an expand, migrate and contract order. You approve the list before anything is published.
+
+### implement
+
+- Starts: `/implement`
+- Writes: Code and tests. Commits after your approval. For a whole spec, one integration branch and temporary worktrees.
+- Source: Matt Pocock, `implement` and `implement-spec`, merged
+
+Builds one ticket, or every ticket of a spec, test first. For a spec, it sends each ready ticket to swarm in its own worktree, merges the results into one integration branch and starts the tickets that become ready. It ends with code-review and asks before every commit, merge, push and closed issue.
+
 ## Understand and learn
 
 ### explain

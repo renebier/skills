@@ -9,6 +9,8 @@ Several skills here are adapted from other MIT-licensed projects. The changes ar
 | `explain` | pstack, `teach`, `how` and `why`, merged. |
 | `wait-what` | Matt Pocock skills, `wait-what`, merged with pstack `bro`. |
 | `grilling`, `handoff`, `writing-fragments`, `writing-shape` | Matt Pocock skills, skills of the same name. |
+| `to-spec`, `to-tickets` | Matt Pocock skills, skills of the same name. The setup skill is replaced by a rule: GitHub issues when the repo has a GitHub remote, local files otherwise. |
+| `implement` | Matt Pocock skills, `implement` and `implement-spec`, merged. Parallel tickets run through `swarm`. The `tdd` call is replaced by a short test-first loop. |
 | `study` | Matt Pocock skills, `teach`, with its format files. |
 | `code-review` | Matt Pocock skills, `code-review`, merged with the proof rule of pstack `interrogate`. |
 | `science-review` | New. Uses the idea of pstack `principle-explain-the-number`. |
