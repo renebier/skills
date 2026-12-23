@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# Shut pop-os down when agents that woke it are done. Runs on pop-os.
+#
+#   pc-autooff arm          called by pc-start after it woke the PC
+#   pc-autooff touch        renew the heartbeat, only if armed
+#   pc-autooff check        called every minute by pc-autooff.timer
+#   pc-autooff disarm       keep the PC on until the next wake
+#   pc-autooff screen-off   keep the screen off while nobody uses the PC
+#   pc-autooff status
+#
+# Set DRY_RUN=1 to log instead of shutting down.
+set -uo pipefail
+
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+state="${PC_AUTOOFF_STATE:-$XDG_RUNTIME_DIR/pc-autooff}" # tmpfs, so a reboot clears it
+max_idle="${MAX_IDLE:-900}"
+popup_time="${POPUP_TIME:-60}"
+agent_reason="${AGENT_REASON:-Agents are working}"
+
+screens() { # screens on|off
+  local name
+  wlopm | awk '{print $1}' | while read -r name; do wlopm "--$1" "$name"; done
+}
+armed() { [ -e "$state/armed" ]; }
+idle_for() { echo $(( $(date +%s) - $(stat -c %Y "$state/heartbeat" 2>/dev/null || echo 0) )); }
+
+disarm() { # back to a normal desktop
+  rm -f "$state/armed"
+  systemctl --user stop pc-screen-off 2>/dev/null
+  if load_desktop_env; then screens on; fi
+}
+
+load_desktop_env() {
+  local line
+  while IFS= read -r line; do export "${line?}"; done < <(
+    systemctl --user show-environment | grep -E '^(WAYLAND_DISPLAY|DISPLAY)=')
+  systemctl --user is-active -q graphical-session.target && [ -n "${WAYLAND_DISPLAY:-}" ]
+}
+
+# T3 Code holds an inhibitor while agents run. Unity tests can outlive a turn.
+agent_busy() {
+  systemd-inhibit --list --no-pager --no-legend 2>/dev/null | grep -qF "$agent_reason" ||
+    pgrep -f '^[^ ]*/Editor/Unity .*-batchmode' >/dev/null
+}
+
+app_start_recent() { # an app opened by app-start less than max_idle ago
+  local unit since now
+  now="$(cut -d. -f1 /proc/uptime)"
+  for unit in app-start-unity app-start-blender; do
+    systemctl --user is-active -q "$unit" || continue
+    since="$(systemctl --user show "$unit" -p ActiveEnterTimestampMonotonic --value)"
+    [ $(( now - since / 1000000 )) -lt "$max_idle" ] && return 0
+  done
+  return 1
+}
+
+user_app_open() { # Unity or Blender that the user opened, not app-start
+  local pid exe
+  for pid in $(pgrep -u "$(id -u)" -i 'unity|blender'); do
+    exe="$(readlink "/proc/$pid/exe" 2>/dev/null)" || continue
+    case "$exe" in */Editor/Unity | */blender) ;; *) continue ;; esac
+    tr '\0' ' ' < "/proc/$pid/cmdline" | grep -q -- '-batchmode' && continue
+    grep -q 'app-start-' "/proc/$pid/cgroup" 2>/dev/null || return 0
+  done
+  return 1
+}
+
+ask() { # 0: shut down, 1: keep on, 2: popup failed
+  load_desktop_env || return 0
+  local start code
+  start="$(date +%s)"
+  zenity --question --default-cancel --timeout="$popup_time" --width=420 \
+    --title="PC ausschalten?" \
+    --text="Kein Agent arbeitet mehr. Der PC wird in $popup_time Sekunden ausgeschaltet." \
+    --ok-label="Jetzt ausschalten" --cancel-label="Anlassen" 2>/dev/null
+  code=$?
+  case "$code" in
+    0 | 5) return 0 ;;
+    1) [ $(( $(date +%s) - start )) -ge 1 ] && return 1 || return 2 ;;
+    *) return 2 ;;
+  esac
+}
+
+check() {
+  armed || return 0
+  if agent_busy || app_start_recent; then touch "$state/heartbeat"; return 0; fi
+  [ "$(idle_for)" -ge "$max_idle" ] || return 0
+  if user_app_open; then echo "user has Unity or Blender open, staying on"; return 0; fi
+  ask
+  case $? in
+    1) disarm; echo "user keeps the PC on"; return 0 ;;
+    2) echo "popup failed, trying again in a minute"; return 0 ;;
+  esac
+  # Work may have started while the popup was open.
+  if ! armed || agent_busy || user_app_open || [ "$(idle_for)" -lt "$max_idle" ]; then
+    echo "work started, staying on"; return 0
+  fi
+  if [ "${DRY_RUN:-0}" = 1 ]; then echo "DRY RUN: would shut down now"; return 0; fi
+  echo "shutting down"
+  systemctl poweroff
+}
+
+case "${1:-}" in
+  arm)
+    mkdir -p "$state" && touch "$state/armed" "$state/heartbeat"
+    systemd-run --user --quiet --collect --unit=pc-screen-off "$(realpath "$0")" screen-off
+    ;;
+  touch) if armed; then touch "$state/heartbeat"; fi ;;
+  check) check ;;
+  disarm) disarm ;;
+  screen-off)
+    for _ in {1..60}; do load_desktop_env && break; sleep 1; done
+    load_desktop_env || { echo "no desktop session"; exit 1; }
+    # Off at once. After an input, off again after two quiet minutes.
+    swayidle -w timeout 1 "$0 screens-off" resume 'kill $PPID'
+    exec swayidle -w timeout "${SCREEN_IDLE:-120}" "$0 screens-off" resume "$0 screens-on"
+    ;;
+  screens-off) screens off ;; # used by swayidle
+  screens-on) screens on ;;
+  status)
+    if armed; then echo "armed, idle for $(idle_for)s of ${max_idle}s"; else echo "not armed, PC stays on"; fi
+    if agent_busy; then echo "agent or Unity test running"; fi
+    if user_app_open; then echo "user has Unity or Blender open"; fi
+    ;;
+  *) sed -n '2,11p' "$0"; exit 2 ;;
+esac

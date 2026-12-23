@@ -1,0 +1,7 @@
+[Unit]
+Description=Shut down when the agents that woke this PC are done
+ConditionPathExists=%t/pc-autooff/armed
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/pc-autooff check

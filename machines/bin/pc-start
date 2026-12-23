@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# Wake pop-os and wait until SSH answers. Runs on claudebox.
+#
+#   pc-start          one try, up to 4 minutes
+#   pc-start --wait   try every 20 minutes, for up to 110 minutes per call
+#
+# Exit codes:
+#   0  ready
+#   1  off or not reachable
+#   3  on, but Linux does not answer, so Windows is probably running
+#   4  --wait: still not ready, call it again
+#   5  --wait: gave up after 12 hours
+#
+# The MAC address is in /etc/pc-start.conf as MAC=...
+set -uo pipefail
+
+conf="${PC_START_CONF:-/etc/pc-start.conf}"
+[ -r "$conf" ] && . "$conf"
+: "${MAC:?set MAC in $conf}"
+pc="${PC:-rene@pop}"
+interval="${INTERVAL:-1200}"
+call_limit="${CALL_LIMIT:-6600}"
+give_up="${GIVE_UP:-43200}"
+since_file="${SINCE_FILE:-$HOME/.cache/pc-start.since}"
+
+remote() { ssh -o BatchMode=yes -o ConnectTimeout=3 "$pc" "$@" 2>/dev/null; }
+
+on_lan() { # does the network card answer ARP? Works with any system and firewall
+  local net i
+  net="$(ip -4 route show scope link | awk '$1 ~ /\/24$/ && $3 !~ /docker|br-/ {print $1; exit}')"
+  net="${net%.*}"
+  [ -n "$net" ] || return 1
+  for i in {1..254}; do ping -c1 -W1 "$net.$i" >/dev/null 2>&1 & done
+  wait
+  sleep 8 # old entries need this long to be confirmed or dropped
+  ip -4 neigh | grep -i "$MAC" | grep -q REACHABLE
+}
+
+try() {
+  if remote true; then
+    remote pc-autooff touch
+    echo "PC ready, it was already on"
+    return 0
+  fi
+  local was_on=0 limit=240 end
+  if on_lan; then was_on=1 limit=90; fi
+  wakeonlan "$MAC" >/dev/null
+  end=$(( SECONDS + limit ))
+  while [ "$SECONDS" -lt "$end" ]; do
+    if remote true; then
+      # Only a PC that was off may be shut down again later.
+      if [ "$was_on" = 0 ]; then
+        remote pc-autooff arm || echo "warning: automatic shutdown is not armed"
+      fi
+      echo "PC ready"
+      return 0
+    fi
+    sleep 3
+  done
+  if on_lan; then
+    echo "PC is on, but Linux does not answer. Windows is probably running."
+    return 3
+  fi
+  echo "PC not reachable"
+  return 1
+}
+
+case "${1:-}" in
+  "") try; exit $? ;;
+  --wait) ;;
+  *) sed -n '2,16p' "$0"; exit 2 ;;
+esac
+
+mkdir -p "$(dirname "$since_file")"
+# An old file is left over from a wait that nobody finished.
+if [ -e "$since_file" ] && [ $(( $(date +%s) - $(stat -c %Y "$since_file") )) -gt "$call_limit" ]; then
+  rm -f "$since_file"
+fi
+[ -s "$since_file" ] || date +%s > "$since_file"
+since="$(cat "$since_file")"
+stop=$(( SECONDS + call_limit ))
+while true; do
+  touch "$since_file"
+  if try; then rm -f "$since_file"; exit 0; fi
+  if [ $(( $(date +%s) - since )) -ge "$give_up" ]; then
+    rm -f "$since_file"; echo "gave up"; exit 5
+  fi
+  [ $(( SECONDS + interval )) -lt "$stop" ] || exit 4
+  sleep "$interval"
+done

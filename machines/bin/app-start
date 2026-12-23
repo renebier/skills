@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Open Unity or Blender in the desktop session, also over SSH.
+#
+#   app-start unity [project]    default: ~/Desktop/fishing-game/unity
+#   app-start blender [folder]   default: ~/Desktop/fishing-game
+#   app-start stop               end what app-start opened, unsaved work is lost
+set -euo pipefail
+
+game="$HOME/Desktop/fishing-game"
+blender="${BLENDER_BIN:-$HOME/Desktop/Blender/blender}"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+
+die() { echo "app-start: $*" >&2; exit 1; }
+
+wait_for_desktop() {
+  for _ in {1..30}; do
+    if systemctl --user is-active -q graphical-session.target &&
+       systemctl --user show-environment | grep -q '^WAYLAND_DISPLAY='; then
+      return
+    fi
+    sleep 2
+  done
+  die "no desktop session. Is someone logged in?"
+}
+
+launch() { # launch <name> <folder> <command...>
+  local name="$1" dir="$2"; shift 2
+  if systemctl --user is-active -q "app-start-$name"; then
+    echo "$name is already running"
+    return
+  fi
+  wait_for_desktop
+  systemd-run --user --quiet --collect --unit="app-start-$name" \
+    --working-directory="$dir" "$@"
+  sleep 3
+  systemctl --user is-active -q "app-start-$name" ||
+    die "$name quit right away. See: journalctl --user -u app-start-$name"
+  echo "$name started"
+}
+
+case "${1:-}" in
+  unity)
+    project="$(realpath -e "${2:-$game/unity}")" || die "project not found"
+    version_file="$project/ProjectSettings/ProjectVersion.txt"
+    [ -f "$version_file" ] || die "$project is not a Unity project"
+    version="$(awk '/^m_EditorVersion:/ {print $2}' "$version_file")"
+    editor="$HOME/Unity/Hub/Editor/$version/Editor/Unity"
+    [ -x "$editor" ] || die "Unity $version is not installed"
+    launch unity "$project" "$editor" -projectPath "$project"
+    ;;
+  blender)
+    dir="$(realpath -e "${2:-$game}")" || die "folder not found"
+    [ -x "$blender" ] || die "Blender not found at $blender"
+    launch blender "$dir" "$blender"
+    ;;
+  stop)
+    for name in unity blender; do
+      if systemctl --user is-active -q "app-start-$name"; then
+        systemctl --user stop "app-start-$name"
+        echo "$name stopped"
+      fi
+    done
+    ;;
+  *) sed -n '2,6p' "$0"; exit 2 ;;
+esac

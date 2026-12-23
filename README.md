@@ -99,6 +99,7 @@ output-styles/                the explain-and-ask output style
 docs/                         workflow, skill reference, how to change skills
 global/CLAUDE.md              personal rules for every project
 machines/<hostname>.md        facts about one machine, installed only there
+machines/bin, systemd         scripts and timer to wake pop-os and shut it down
 install.sh                    install, update and uninstall
 scripts/check.py              checks frontmatter, links and prose rules
 THIRD_PARTY_NOTICES.md        credits and licenses of the adapted skills

@@ -12,3 +12,5 @@ The desktop PC. Pop!_OS 24.04 with COSMIC on Wayland and an RTX 4070. It is ofte
 - Agents on claudebox may send tickets here. Never start agents on claudebox from here.
 - For a ticket in a worktree, open that worktree with `app-start unity <worktree>/unity`. First check that no other editor is open, because `app-start` does not switch projects. If the user's editor is open, ask.
 - Push the finished branch to GitHub, because the agent on claudebox reviews it from there.
+- When claudebox woke this PC, `pc-autooff` shuts it down after 15 minutes without a running agent or Unity test. A popup gives the user 60 seconds to keep it on. `pc-autooff status` shows the state, and `pc-autooff disarm` keeps the PC on. This script is the only thing that may shut down without asking.
+- Unity and Blender windows opened with `app-start` do not keep the PC on. Save your work before you finish.
